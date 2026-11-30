@@ -3,6 +3,19 @@
 
 ## Historial de Cambios
 
+#### 2026-11-30 — Nueva sección «Calcular dato faltante» (SW v77)
+- Panel `#calcularPanel` (menú «Calcular dato faltante», barra de abajo «Calcular»). Con el **Total Valor por Punto** informado se despeja lo que falta de una noche:
+  - resultado de la noche = VP informado − VP acumulado del historial hasta la noche anterior;
+  - total de la noche = resultado × divisor;
+  - lo que falta = total − montos conocidos.
+- Según lo que falte:
+  - **un** monto: sale exacto (botón «Llevar a Nuevo Registro» con tipo, fecha, monto y divisor);
+  - **dos**: sale cuánto suman, sin poder separarlos;
+  - **ninguno**: sale el total de la noche, para cargarlo como Total General.
+  - Si están todos, comprueba que cuadren.
+- Muestra el margen por redondeo del VP (± ½ divisor por cada número sin decimales). Avisa de las noches anteriores sin divisor y permite escribir a mano el acumulado del informe de ayer. Nada se guarda solo.
+- Ayuda: nueva sección 7b.
+
 #### 2026-11-24 — Áreas del login: se quita Técnicos, se agrega Bóveda y los cambistas pasan a Mesas (SW v76)
 - El login ahora ofrece **Mesas, Máquinas y Bóveda**. Se quitó Técnicos porque no hay socios en esa área, y Cambistas dejó de ser un área aparte.
 - Nueva `diarioAreaLogin(area)` en `supabase-api.js`: una sola regla para ubicar cada ficha. «Mesas - Cambistas» va a Mesas, y «Bóveda» se reconoce con o sin tilde. La usan la lista de socios del login y la entrada por QR, que antes fallaba con el cambista porque su ficha no calzaba exacto con ninguna opción.

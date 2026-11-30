@@ -814,3 +814,28 @@ body.dark-mode .marca-logo { filter: brightness(1.45) saturate(1.05); }
 .divisor-pt b { font-weight: 800; }
 body.dark-mode .divisor-pt { background: #1e1b4b; border-color: #4338ca; color: #c7d2fe; }
 body.dark-mode .divisor-aviso { background: #3b2410; border-color: #9a3412; color: #fed7aa; }
+
+/* =====================
+   CALCULAR DATO FALTANTE
+   ===================== */
+.calc-intro { font-size: 0.86rem; color: var(--text-muted); line-height: 1.45; margin-bottom: 1.2rem; }
+.calc-lbl { display: block; margin: 4px 0 8px; font-weight: 800; font-size: 0.8rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.03em; }
+.calc-nota { font-size: 0.8rem; color: var(--text-muted); line-height: 1.45; margin: -8px 0 12px; }
+.calc-nota b { color: var(--text-main); }
+.calc-nota .calc-warn { color: #b45309; font-weight: 700; }
+.calc-manual { display: flex; align-items: center; gap: 8px; font-size: 0.8rem; color: var(--text-muted); margin: -4px 0 12px; cursor: pointer; }
+.calc-manual input { width: auto; margin: 0; }
+.calc-montos { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+.calc-montos label { font-size: 0.8rem; font-weight: 700; color: var(--text-main); }
+.calc-montos label small { font-weight: 500; color: var(--text-muted); }
+.calc-montos input { margin-top: 4px; font-weight: 700; }
+.calc-resultado { margin-top: 6px; }
+.calc-caja { border-radius: 14px; padding: 14px 16px; border: 1.5px solid var(--border); background: var(--bg-main); line-height: 1.5; font-size: 0.88rem; }
+.calc-caja.ok { border-color: #34d399; background: rgba(16,185,129,0.08); }
+.calc-caja.aviso { border-color: #fbbf24; background: rgba(245,158,11,0.10); }
+.calc-caja.error { border-color: #f87171; background: rgba(239,68,68,0.08); }
+.calc-fila { display: flex; justify-content: space-between; gap: 10px; padding: 3px 0; }
+.calc-fila span { color: var(--text-muted); }
+.calc-grande { font-size: 1.45rem; font-weight: 900; color: var(--primary); }
+.calc-margen { font-size: 0.76rem; color: var(--text-muted); margin-top: 6px; }
+.calc-caja .btn { margin-top: 10px; width: 100%; justify-content: center; }

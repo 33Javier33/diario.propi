@@ -506,6 +506,7 @@ document.addEventListener('DOMContentLoaded', () => {
             // El campo del divisor del formulario trae el de esa noche si ya existe.
             if (typeof window._pintarDivisorNuevo === 'function') window._pintarDivisorNuevo();
             if (typeof window._pintarPuntosDivisor === 'function') window._pintarPuntosDivisor();
+            if (typeof window._calcRefrescar === 'function') window._calcRefrescar();
             checkNotesInd();
         } finally {
             if (loader) showLoad(false);
@@ -955,6 +956,202 @@ document.addEventListener('DOMContentLoaded', () => {
             if (nota) nota.style.display = (sel && sel.value === 'TotalGeneral') ? 'block' : 'none';
         }));
     })();
+
+    // ══════════════════════════════════════════════════════════════════
+    // CALCULAR DATO FALTANTE
+    //
+    // El «Total Valor por Punto» es el acumulado de los resultados de cada
+    // noche (total de la noche ÷ divisor). Si informan ese número y uno o
+    // más montos de la noche no se saben:
+    //   resultado de la noche = VP informado − VP acumulado hasta la noche anterior
+    //   total de la noche     = resultado × divisor
+    //   lo que falta          = total de la noche − montos conocidos
+    // Si falta UN monto, sale exacto (salvo el redondeo del VP). Si faltan
+    // dos, sale lo que suman entre los dos. Si faltan todos, sale el total
+    // de la noche (se puede cargar como Total General).
+    // ══════════════════════════════════════════════════════════════════
+    const CALC_AREAS = ['TarjetaMDA', 'EfectivoMDA', 'SalaDeJuegos'];
+    const CALC_LABEL = { TarjetaMDA: 'TarjetaMDA', EfectivoMDA: 'EfectivoMDA', SalaDeJuegos: 'SalaDeJuegos', Boveda: 'Bóveda' };
+
+    // «6.945» → 6945 · «6945,5» → 6945.5 · «$ 6.945,25» → 6945.25 · «6945.5» → 6945.5
+    function _calcNum(txt) {
+        let s = String(txt || '').replace(/[$\s]/g, '');
+        if (!s) return null;
+        if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
+        else if (/\.\d{3}$/.test(s) || (s.match(/\./g) || []).length > 1) s = s.replace(/\./g, '');
+        const n = parseFloat(s);
+        return Number.isFinite(n) ? n : null;
+    }
+    const _calcTieneDecimales = (txt) => /[.,]\d{1,2}$/.test(String(txt || '').trim()) && !/\.\d{3}$/.test(String(txt || '').trim());
+
+    // Acumulado del historial ANTES de la noche elegida.
+    function _calcVPAnterior(fecha) {
+        const porDia = {};
+        datos.forEach(d => { const f = String(d.fecha).substring(0, 10); porDia[f] = (porDia[f] || 0) + (Number(d.monto) || 0); });
+        let vp = 0; const sinDiv = []; let noches = 0;
+        Object.keys(porDia).filter(f => f < fecha).sort().forEach(f => {
+            const div = Number(divisores[f]) || 0;
+            if (div > 0) { vp += porDia[f] / div; noches++; } else sinDiv.push(f);
+        });
+        return { vp, sinDiv, noches };
+    }
+
+    function _calcPrellenar() {
+        const f = document.getElementById('calcFecha').value;
+        const delDia = datos.filter(d => String(d.fecha).substring(0, 10) === f);
+        CALC_AREAS.concat(['Boveda']).forEach(tipo => {
+            const el = document.getElementById('calcM-' + tipo);
+            const suma = delDia.filter(d => d.tipo === tipo).reduce((s, d) => s + (Number(d.monto) || 0), 0);
+            el.value = suma ? Math.round(suma).toLocaleString('es-ES') : '';
+        });
+        const dv = Number(divisores[f]) || 0;
+        document.getElementById('calcDivisor').value = dv > 0 ? String(dv) : '';
+        const cargado = document.getElementById('calcCargado');
+        const tg = delDia.filter(d => d.tipo === 'TotalGeneral').reduce((s, d) => s + (Number(d.monto) || 0), 0);
+        cargado.innerHTML = tg
+            ? '<span class="calc-warn">Esa noche ya está cargada con un Total General de ' + fNum(tg) + '.</span>'
+            : (delDia.length ? 'Los montos que ya están en el historial para esa noche se pusieron solos.' : '');
+    }
+
+    function calcActualizar() {
+        const out = document.getElementById('calcResultado');
+        const fecha = document.getElementById('calcFecha').value;
+        const vpTxt = document.getElementById('calcVP').value;
+        const vp = _calcNum(vpTxt);
+        const manual = document.getElementById('calcVPAntManualChk').checked;
+        const antTxt = document.getElementById('calcVPAntManual').value;
+        const auto = fecha ? _calcVPAnterior(fecha) : { vp: 0, sinDiv: [], noches: 0 };
+        const vpAnt = manual ? _calcNum(antTxt) : auto.vp;
+        const div = parseFloat(String(document.getElementById('calcDivisor').value).replace(',', '.')) || 0;
+
+        // Nota con el acumulado anterior que se está usando
+        const notaAnt = document.getElementById('calcVPAnt');
+        if (!fecha) notaAnt.innerHTML = '';
+        else if (manual) notaAnt.innerHTML = 'Se usa el valor que escribas abajo como acumulado hasta la noche anterior.';
+        else notaAnt.innerHTML = 'Acumulado del historial <b>hasta la noche anterior</b>: <b>' + fNum(auto.vp) + '</b>'
+            + ' <small>(' + auto.vp.toLocaleString('es-ES', { maximumFractionDigits: 2 }) + ', ' + auto.noches + ' noche' + (auto.noches === 1 ? '' : 's') + ')</small>'
+            + (auto.sinDiv.length ? '<br><span class="calc-warn">⚠ ' + auto.sinDiv.length + ' noche(s) anterior(es) sin divisor (' + auto.sinDiv.map(fFec).join(', ') + '): no suman al acumulado y el cálculo saldría mal. Agrega su divisor en el Historial, o usa el valor del informe de ayer.</span>' : '');
+
+        const caja = (cls, html) => { out.innerHTML = '<div class="calc-caja ' + cls + '">' + html + '</div>'; };
+        if (!fecha || vp === null || !div || vpAnt === null) {
+            const falta = [!fecha && 'la noche', vp === null && 'el Total Valor por Punto', vpAnt === null && 'el acumulado anterior', !div && 'el divisor'].filter(Boolean);
+            caja('', '<span style="color:var(--text-muted)">Para calcular falta: ' + falta.join(', ') + '.</span>');
+            return;
+        }
+        const resNoche = vp - vpAnt;
+        if (resNoche <= 0) {
+            caja('error', '❌ El Total Valor por Punto informado (' + fNum(vp) + ') tiene que ser <b>mayor</b> que el acumulado hasta la noche anterior (' + fNum(vpAnt) + '). Revisa el número o la noche elegida.');
+            return;
+        }
+        const totalNoche = Math.round(resNoche * div);
+        // Margen por redondeo: el VP suele venir sin decimales (±0,5 por número).
+        const redondeos = (_calcTieneDecimales(vpTxt) ? 0 : 1) + (manual && !_calcTieneDecimales(antTxt) ? 1 : 0);
+        const margen = Math.round(0.5 * redondeos * div);
+
+        const conocidos = {}, faltan = [];
+        CALC_AREAS.forEach(tipo => {
+            const v = _calcNum(document.getElementById('calcM-' + tipo).value);
+            if (v === null) faltan.push(tipo); else conocidos[tipo] = v;
+        });
+        const bov = _calcNum(document.getElementById('calcM-Boveda').value) || 0;
+        const sumaConocida = Object.values(conocidos).reduce((s, v) => s + v, 0) + bov;
+        const falta = totalNoche - sumaConocida;
+
+        let html = '<div class="calc-fila"><span>Resultado de la noche (VP de esa noche)</span><b>' + fNum(resNoche) + '</b></div>'
+                 + '<div class="calc-fila"><span>Total de la noche (resultado × ' + div + ')</span><b>' + fNum(totalNoche) + '</b></div>'
+                 + (sumaConocida ? '<div class="calc-fila"><span>Montos que tienes</span><b>− ' + fNum(sumaConocida) + '</b></div>' : '');
+        const pieMargen = margen ? '<div class="calc-margen">Aproximado: como el Total Valor por Punto viene redondeado, el resultado puede variar en ± ' + fNum(margen) + '.</div>' : '';
+
+        if (faltan.length && falta < -margen) {
+            caja('error', html + '<div style="margin-top:8px">❌ No cuadra: los montos que tienes ya suman más que el total calculado. Revisa el Total Valor por Punto, el divisor o las noches anteriores del historial.</div>' + pieMargen);
+            return;
+        }
+        if (faltan.length && falta <= margen) {
+            caja('aviso', html + '<div style="margin-top:8px">⚠ Lo que falta (' + faltan.map(x => CALC_LABEL[x]).join(' y ') + ') sale ≈ <b>$0</b>: según el Total Valor por Punto, esa noche no habría tenido recaudación ahí. Revisa que los montos y el divisor estén bien.</div>' + pieMargen);
+            return;
+        }
+        if (faltan.length === 0) {
+            const dif = falta;
+            caja(Math.abs(dif) <= margen ? 'ok' : 'aviso', html
+                + '<div style="margin-top:8px">' + (Math.abs(dif) <= margen
+                    ? '✅ Los tres montos cuadran con el Total Valor por Punto informado.'
+                    : '⚠ Los montos que tienes no cuadran con el Total Valor por Punto: hay una diferencia de <b>' + fNum(Math.abs(dif)) + '</b> (' + (dif > 0 ? 'faltan' : 'sobran') + '). Deja en blanco el que no estés seguro para calcularlo.') + '</div>' + pieMargen);
+            return;
+        }
+        if (faltan.length === 1) {
+            const tipo = faltan[0];
+            caja('ok', html + '<div style="margin-top:10px">Falta <b>' + CALC_LABEL[tipo] + '</b>:</div>'
+                + '<div class="calc-grande">≈ ' + fNum(falta) + '</div>' + pieMargen
+                + '<button type="button" class="btn btn-primary" onclick="calcLlevar(\'' + tipo + '\',' + falta + ')"><i class="fas fa-arrow-right"></i> Llevar a Nuevo Registro como ' + CALC_LABEL[tipo] + '</button>');
+            return;
+        }
+        const yaHayEnNoche = datos.some(d => String(d.fecha).substring(0, 10) === fecha);
+        if (faltan.length === CALC_AREAS.length && !sumaConocida && !yaHayEnNoche) {
+            caja('ok', html + '<div style="margin-top:10px">No tienes ningún monto: este es el <b>total de la noche</b> (todas las áreas):</div>'
+                + '<div class="calc-grande">≈ ' + fNum(totalNoche) + '</div>' + pieMargen
+                + '<button type="button" class="btn btn-primary" onclick="calcLlevar(\'TotalGeneral\',' + totalNoche + ')"><i class="fas fa-arrow-right"></i> Llevar a Nuevo Registro como Total General</button>'
+                + '<div class="calc-margen">Si después te pasan el monto de cada área, borra el Total General y carga las áreas.</div>');
+            return;
+        }
+        caja('aviso', html + '<div style="margin-top:10px">Faltan <b>' + faltan.map(x => CALC_LABEL[x]).join(' y ') + '</b>. Entre ' + (faltan.length === 2 ? 'los dos' : 'todos') + ' suman:</div>'
+            + '<div class="calc-grande">≈ ' + fNum(falta) + '</div>' + pieMargen
+            + '<div class="calc-margen">Con un solo Total Valor por Punto no se puede saber cuánto es cada uno. Cuando te pasen uno de ellos, escríbelo arriba y se calcula el otro.</div>');
+    }
+    window.calcActualizar = calcActualizar;
+
+    // Lleva el monto calculado al formulario de Nuevo Registro: ahí se revisa
+    // y se guarda con las validaciones de siempre (nada se guarda solo).
+    window.calcLlevar = function (tipo, monto) {
+        const f = document.getElementById('calcFecha').value;
+        const div = document.getElementById('calcDivisor').value;
+        const radio = document.querySelector('input[name="tipo"][value="' + tipo + '"]');
+        if (radio) { radio.checked = true; radio.dispatchEvent(new Event('change', { bubbles: true })); }
+        const fe = document.getElementById('fecha');
+        fe.value = f; fe.dispatchEvent(new Event('change', { bubbles: true }));
+        const m = document.getElementById('monto');
+        m.value = String(Math.round(monto)); formatearMonto(m);
+        const dn = document.getElementById('divisorNuevo');
+        if (dn && div && !dn.value) { dn.value = div; _pintarDivisorNuevo(); }
+        switchPanel('agregarPanel');
+        if (typeof showToast === 'function') showToast('Revisa el monto calculado y guarda el registro', 'info');
+        try { document.getElementById('agregarForm').scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {}
+    };
+
+    (function () {
+        const fe = document.getElementById('calcFecha');
+        if (!fe) return;
+        const hoy = new Date();
+        const ayer = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - 1);   // la noche que se informa suele ser la de ayer
+        fe.value = ayer.getFullYear() + '-' + String(ayer.getMonth() + 1).padStart(2, '0') + '-' + String(ayer.getDate()).padStart(2, '0');
+        fe.addEventListener('change', () => { _calcPrellenar(); calcActualizar(); });
+        ['calcVP', 'calcVPAntManual', 'calcDivisor'].forEach(id => document.getElementById(id).addEventListener('input', calcActualizar));
+        document.getElementById('calcVPAntManualChk').addEventListener('change', (e) => {
+            document.getElementById('calcVPAntManual').style.display = e.target.checked ? 'block' : 'none';
+            calcActualizar();
+        });
+        document.querySelectorAll('.calc-monto').forEach(el => el.addEventListener('input', () => { formatearMonto(el); calcActualizar(); }));
+        const caja = document.getElementById('calcDivPuntos');
+        caja.addEventListener('click', (e) => {
+            const b = e.target.closest('.divisor-pt'); if (!b) return;
+            const v = caja.dataset[b.dataset.campo]; if (!v) return;
+            document.getElementById('calcDivisor').value = v; calcActualizar();
+        });
+        _calcPrellenar(); calcActualizar();
+    })();
+    // Cuando llegan datos nuevos se rehace (sin pisar lo que se esté escribiendo).
+    window._calcRefrescar = function () {
+        const panel = document.getElementById('calcularPanel');
+        const a = document.activeElement;
+        if (panel && a && panel.contains(a)) { calcActualizar(); return; }
+        _calcPrellenar(); calcActualizar();
+        const caja = document.getElementById('calcDivPuntos');
+        if (caja && typeof window.puntosSociosActuales === 'function') window.puntosSociosActuales().then(p => {
+            if (!p || !(p.total > 0)) return;
+            caja.querySelector('[data-campo="planta"] b').textContent = p.planta;
+            caja.querySelector('[data-campo="total"] b').textContent = p.total;
+            caja.dataset.planta = p.planta; caja.dataset.total = p.total; caja.hidden = false;
+        });
+    };
 
     // --- ADD RECORD ---
     document.getElementById('agregarForm').onsubmit = async (e) => {

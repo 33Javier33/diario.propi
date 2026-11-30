@@ -13,7 +13,7 @@
     <meta name="theme-color" content="#6366f1">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="styles.css?v=59">
+    <link rel="stylesheet" href="styles.css?v=60">
     <script>
         // El tema se aplica ANTES de pintar nada. Si esperara a app.js, al abrir
         // con tema oscuro la pantalla daría un fogonazo blanco primero.
@@ -150,6 +150,9 @@
             <a href="#" class="menu-link" data-target="historialPanel">
                 <i class="fas fa-history"></i> Historial
             </a>
+            <a href="#" class="menu-link" data-target="calcularPanel">
+                <i class="fas fa-calculator"></i> Calcular dato faltante
+            </a>
             <a href="#" class="menu-link" data-target="notasPanel">
                 <i class="fas fa-sticky-note"></i> Bloc de Notas
                 <span id="ind-notas" class="ind-notas"></span>
@@ -178,6 +181,10 @@
         <a href="#" class="bottom-nav-link" data-target="historialPanel">
             <i class="fas fa-history"></i>
             <span>Historial</span>
+        </a>
+        <a href="#" class="bottom-nav-link" data-target="calcularPanel">
+            <i class="fas fa-calculator"></i>
+            <span>Calcular</span>
         </a>
         <a href="#" class="bottom-nav-link" data-target="notasPanel">
             <i class="fas fa-sticky-note"></i>
@@ -366,6 +373,47 @@
             </section>
 
             <!-- PANEL: NOTAS -->
+            <!-- PANEL: CALCULAR DATO FALTANTE
+                 Con el «Total Valor por Punto» que informan (acumulado del período)
+                 se despeja lo que falta de una noche:
+                   resultado de la noche = VP informado − VP acumulado hasta la noche anterior
+                   total de la noche     = resultado × divisor
+                   monto que falta       = total de la noche − montos conocidos -->
+            <section id="calcularPanel" class="content-panel">
+                <div class="card" style="max-width:560px; margin:0 auto;">
+                    <h2 style="margin-bottom:0.6rem;"><i class="fas fa-calculator" style="color:var(--primary);"></i> Calcular dato faltante</h2>
+                    <p class="calc-intro">¿Te pasaron solo el <b>Total Valor por Punto</b> y te falta un monto de la noche (o todos)? Con ese número, el divisor y lo que ya está en el historial se calcula lo que falta.</p>
+
+                    <label class="calc-lbl">1. Noche</label>
+                    <input type="date" id="calcFecha">
+
+                    <label class="calc-lbl">2. Total Valor por Punto que te informaron</label>
+                    <input type="text" id="calcVP" inputmode="decimal" placeholder="Ej: 6.945">
+                    <div id="calcVPAnt" class="calc-nota"></div>
+                    <label class="calc-manual"><input type="checkbox" id="calcVPAntManualChk"> Usar otro valor para la noche anterior (el del informe de ayer)</label>
+                    <input type="text" id="calcVPAntManual" inputmode="decimal" placeholder="Total Valor por Punto hasta la noche anterior" style="display:none;">
+
+                    <label class="calc-lbl">3. Divisor de esa noche (Cant. Pers. Ptos.)</label>
+                    <input type="number" id="calcDivisor" min="1" step="0.01" inputmode="decimal" placeholder="Ej: 836">
+                    <div id="calcDivPuntos" class="divisor-puntos" hidden>
+                        <span class="divisor-puntos-tit">Puntos de hoy · toca para usar:</span>
+                        <button type="button" class="divisor-pt" data-campo="planta">Pts Planta <b>—</b></button>
+                        <button type="button" class="divisor-pt" data-campo="total">Total Puntos <b>—</b></button>
+                    </div>
+
+                    <label class="calc-lbl">4. Montos que sí tienes <span style="font-weight:600;text-transform:none;">(deja en blanco el que falta)</span></label>
+                    <div class="calc-montos">
+                        <label>TarjetaMDA<input type="tel" id="calcM-TarjetaMDA" data-tipo="TarjetaMDA" class="calc-monto" placeholder="¿?"></label>
+                        <label>EfectivoMDA<input type="tel" id="calcM-EfectivoMDA" data-tipo="EfectivoMDA" class="calc-monto" placeholder="¿?"></label>
+                        <label>SalaDeJuegos<input type="tel" id="calcM-SalaDeJuegos" data-tipo="SalaDeJuegos" class="calc-monto" placeholder="¿?"></label>
+                        <label>Bóveda <small>(si hubo)</small><input type="tel" id="calcM-Boveda" data-tipo="Boveda" class="calc-monto calc-opc" placeholder="0"></label>
+                    </div>
+                    <div id="calcCargado" class="calc-nota"></div>
+
+                    <div id="calcResultado" class="calc-resultado"></div>
+                </div>
+            </section>
+
             <section id="notasPanel" class="content-panel">
                 <div class="card">
                     <h2 style="margin-bottom:1.5rem;"><i class="fas fa-note-sticky" style="color:var(--primary);"></i> Bloc de Notas</h2>
@@ -455,6 +503,16 @@
                         <div class="help-section-header"><i class="fas fa-coins"></i><span>7. Valor por punto y puntos de la nómina</span></div>
                         <div class="help-section-body">
                             <p>El <strong>Total Valor por Punto</strong> es la suma de todos los resultados de noche del historial. Debajo van los <strong>Pts Planta</strong> y el <strong>Total Puntos</strong>, que vienen de Gestión de Socios en socios-comicion: son el divisor con que se calcula el punto.</p>
+                        </div>
+                    </div>
+
+                    <div class="help-section">
+                        <div class="help-section-header"><i class="fas fa-calculator"></i><span>7b. Calcular dato faltante</span></div>
+                        <div class="help-section-body">
+                            <p>Si te pasan el <strong>Total Valor por Punto</strong> pero te falta un monto de la noche (o todos), entra en <strong>Calcular</strong>. Pon la <strong>noche</strong>, el <strong>Total Valor por Punto</strong> que te informaron, el <strong>divisor</strong> y los montos que sí tienes, y deja en blanco el que falta.</p>
+                            <p>La cuenta es: <em>resultado de la noche = VP informado − acumulado hasta la noche anterior</em>; <em>total de la noche = resultado × divisor</em>; y lo que falta es el total menos lo que tienes.</p>
+                            <p>🔹 Si falta <strong>uno</strong>, sale su monto. 🔹 Si faltan <strong>dos</strong>, sale lo que suman entre los dos (no se pueden separar). 🔹 Si no tienes <strong>ninguno</strong>, sale el total de la noche para cargarlo como <strong>Total General</strong>.</p>
+                            <p>El botón <strong>Llevar a Nuevo Registro</strong> deja el monto listo en el formulario: lo revisas y guardas tú. Como el VP viene redondeado, el resultado es aproximado (se indica el margen). Para que salga bien, las noches anteriores tienen que estar completas y con su divisor; si no, marca «Usar otro valor» y escribe el Total Valor por Punto del informe de ayer.</p>
                         </div>
                     </div>
 
@@ -556,7 +614,7 @@
     <script src="qr-entrada.js?v=2"></script>
     <script src="desglose.js?v=2"></script>
     <script src="biometria.js?v=1"></script>
-    <script src="app.js?v=42"></script>
+    <script src="app.js?v=43"></script>
     <script src="version.js?v=5"></script>
 <!-- Versión visible de la app (= versión del Service Worker) -->
 <!-- El número lo pone version.js leyendo la caché del Service Worker. -->
