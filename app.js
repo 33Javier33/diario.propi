@@ -341,13 +341,19 @@ document.addEventListener('DOMContentLoaded', () => {
     };
 
     // --- FORMATTERS ---
+    // Los puntos son SIEMPRE separadores de miles (1.000 · 10.000 · 100.000),
+    // nunca decimales. Se usa el formato chileno: el español de España no le
+    // pone punto a los números de 4 cifras y mostraba «5000» o «$6945».
+    const fmtMiles = (n) => Math.round(Number(n) || 0).toLocaleString('es-CL');
+    const numDePuntos = (txt) => { const v = String(txt == null ? '' : txt).replace(/\D/g, ''); return v ? parseInt(v, 10) : 0; };
+    window.fmtMiles = fmtMiles; window.numDePuntos = numDePuntos;
     const formatearMonto = (input) => {
         let v = input.value.replace(/\D/g, '');
-        input.value = v ? parseInt(v).toLocaleString('es-ES') : '';
+        input.value = v ? parseInt(v, 10).toLocaleString('es-CL') : '';
     };
     window.formatearMonto = formatearMonto;
 
-    const fNum = (n) => `$${Math.round(n || 0).toLocaleString('es-ES')}`;
+    const fNum = (n) => `$${fmtMiles(n)}`;
     const fFec = (f) => {
         const d = new Date(f + 'T12:00:00');
         return d.toLocaleDateString('es-ES', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' });
@@ -728,7 +734,7 @@ document.addEventListener('DOMContentLoaded', () => {
                                     Cant. Pers. Ptos.
                                     <button class="help-tip-btn" onclick="showHelpTip('divisor')">?</button>
                                 </span>
-                                <input type="number" class="divisor-input" value="${divVal || ''}" onchange="updDiv('${fecha}', this.value)">
+                                <input type="tel" inputmode="numeric" class="divisor-input" value="${divVal ? fmtMiles(divVal) : ''}" oninput="formatearMonto(this)" onchange="updDiv('${fecha}', this.value)">
                             </div>
                             <div style="text-align:right">
                                 <span style="font-size:0.75rem; color:var(--secondary); font-weight:800;">RESULTADO NOCHE</span>
@@ -876,6 +882,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // --- UPDATE DIVISOR ---
     window.updDiv = async (fecha, val) => {
+        val = numDePuntos(val);              // «1.036» son mil treinta y seis, no 1,036
         divisores[fecha] = val;
         render();
         await post({ action: 'updateDivisor', fecha, divisor: val });
@@ -909,9 +916,9 @@ document.addEventListener('DOMContentLoaded', () => {
         const av  = document.getElementById('divisorAviso');
         if (!inp) return;
         const f = document.getElementById('fecha').value;
-        const conocido = Number(divisores[f]) > 0 ? String(divisores[f]) : '';
+        const conocido = Number(divisores[f]) > 0 ? fmtMiles(divisores[f]) : '';
         if (forzar || !inp.value) inp.value = conocido;
-        if (av) av.classList.toggle('oculto', parseFloat(String(inp.value).replace(',', '.')) > 0);
+        if (av) av.classList.toggle('oculto', numDePuntos(inp.value) > 0);
     }
     window._pintarDivisorNuevo = _pintarDivisorNuevo;
 
@@ -923,10 +930,10 @@ document.addEventListener('DOMContentLoaded', () => {
         if (!inp || !caja || typeof window.puntosSociosActuales !== 'function') return;
         const p = await window.puntosSociosActuales();
         if (!p || !(p.total > 0)) return;            // sin datos: queda el «Ej: 52»
-        inp.placeholder = 'Pts Planta ' + p.planta + ' · Total Puntos ' + p.total;
-        caja.querySelector('[data-campo="planta"] b').textContent = p.planta;
-        caja.querySelector('[data-campo="total"] b').textContent = p.total;
-        caja.dataset.planta = p.planta; caja.dataset.total = p.total;
+        inp.placeholder = 'Pts Planta ' + fmtMiles(p.planta) + ' · Total Puntos ' + fmtMiles(p.total);
+        caja.querySelector('[data-campo="planta"] b').textContent = fmtMiles(p.planta);
+        caja.querySelector('[data-campo="total"] b').textContent = fmtMiles(p.total);
+        caja.dataset.planta = fmtMiles(p.planta); caja.dataset.total = fmtMiles(p.total);
         caja.hidden = false;
     }
     window._pintarPuntosDivisor = _pintarPuntosDivisor;
@@ -946,7 +953,7 @@ document.addEventListener('DOMContentLoaded', () => {
     })();
     (function () {
         const inp = document.getElementById('divisorNuevo');
-        if (inp) inp.addEventListener('input', () => _pintarDivisorNuevo());
+        if (inp) inp.addEventListener('input', () => { formatearMonto(inp); _pintarDivisorNuevo(); });
         const f = document.getElementById('fecha');
         if (f) f.addEventListener('change', () => _pintarDivisorNuevo(true));
         // Nota del Total General: se muestra al elegirlo.
@@ -973,16 +980,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const CALC_AREAS = ['TarjetaMDA', 'EfectivoMDA', 'SalaDeJuegos'];
     const CALC_LABEL = { TarjetaMDA: 'TarjetaMDA', EfectivoMDA: 'EfectivoMDA', SalaDeJuegos: 'SalaDeJuegos', Boveda: 'Bóveda' };
 
-    // «6.945» → 6945 · «6945,5» → 6945.5 · «$ 6.945,25» → 6945.25 · «6945.5» → 6945.5
-    function _calcNum(txt) {
-        let s = String(txt || '').replace(/[$\s]/g, '');
-        if (!s) return null;
-        if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
-        else if (/\.\d{3}$/.test(s) || (s.match(/\./g) || []).length > 1) s = s.replace(/\./g, '');
-        const n = parseFloat(s);
-        return Number.isFinite(n) ? n : null;
-    }
-    const _calcTieneDecimales = (txt) => /[.,]\d{1,2}$/.test(String(txt || '').trim()) && !/\.\d{3}$/.test(String(txt || '').trim());
+    // Todos los números van con puntos de miles; el punto nunca es decimal.
+    const _calcNum = (txt) => (String(txt || '').replace(/\D/g, '') ? numDePuntos(txt) : null);
 
     // Acumulado del historial ANTES de la noche elegida.
     function _calcVPAnterior(fecha) {
@@ -1002,10 +1001,10 @@ document.addEventListener('DOMContentLoaded', () => {
         CALC_AREAS.concat(['Boveda']).forEach(tipo => {
             const el = document.getElementById('calcM-' + tipo);
             const suma = delDia.filter(d => d.tipo === tipo).reduce((s, d) => s + (Number(d.monto) || 0), 0);
-            el.value = suma ? Math.round(suma).toLocaleString('es-ES') : '';
+            el.value = suma ? fmtMiles(suma) : '';
         });
         const dv = Number(divisores[f]) || 0;
-        document.getElementById('calcDivisor').value = dv > 0 ? String(dv) : '';
+        document.getElementById('calcDivisor').value = dv > 0 ? fmtMiles(dv) : '';
         const cargado = document.getElementById('calcCargado');
         const tg = delDia.filter(d => d.tipo === 'TotalGeneral').reduce((s, d) => s + (Number(d.monto) || 0), 0);
         cargado.innerHTML = tg
@@ -1022,14 +1021,14 @@ document.addEventListener('DOMContentLoaded', () => {
         const antTxt = document.getElementById('calcVPAntManual').value;
         const auto = fecha ? _calcVPAnterior(fecha) : { vp: 0, sinDiv: [], noches: 0 };
         const vpAnt = manual ? _calcNum(antTxt) : auto.vp;
-        const div = parseFloat(String(document.getElementById('calcDivisor').value).replace(',', '.')) || 0;
+        const div = numDePuntos(document.getElementById('calcDivisor').value);
 
         // Nota con el acumulado anterior que se está usando
         const notaAnt = document.getElementById('calcVPAnt');
         if (!fecha) notaAnt.innerHTML = '';
         else if (manual) notaAnt.innerHTML = 'Se usa el valor que escribas abajo como acumulado hasta la noche anterior.';
         else notaAnt.innerHTML = 'Acumulado del historial <b>hasta la noche anterior</b>: <b>' + fNum(auto.vp) + '</b>'
-            + ' <small>(' + auto.vp.toLocaleString('es-ES', { maximumFractionDigits: 2 }) + ', ' + auto.noches + ' noche' + (auto.noches === 1 ? '' : 's') + ')</small>'
+            + ' <small>(' + auto.noches + ' noche' + (auto.noches === 1 ? '' : 's') + ')</small>'
             + (auto.sinDiv.length ? '<br><span class="calc-warn">⚠ ' + auto.sinDiv.length + ' noche(s) anterior(es) sin divisor (' + auto.sinDiv.map(fFec).join(', ') + '): no suman al acumulado y el cálculo saldría mal. Agrega su divisor en el Historial, o usa el valor del informe de ayer.</span>' : '');
 
         const caja = (cls, html) => { out.innerHTML = '<div class="calc-caja ' + cls + '">' + html + '</div>'; };
@@ -1044,8 +1043,8 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
         const totalNoche = Math.round(resNoche * div);
-        // Margen por redondeo: el VP suele venir sin decimales (±0,5 por número).
-        const redondeos = (_calcTieneDecimales(vpTxt) ? 0 : 1) + (manual && !_calcTieneDecimales(antTxt) ? 1 : 0);
+        // Margen por redondeo: el VP viene en pesos enteros (±0,5 por número).
+        const redondeos = 1 + (manual ? 1 : 0);
         const margen = Math.round(0.5 * redondeos * div);
 
         const conocidos = {}, faltan = [];
@@ -1058,7 +1057,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const falta = totalNoche - sumaConocida;
 
         let html = '<div class="calc-fila"><span>Resultado de la noche (VP de esa noche)</span><b>' + fNum(resNoche) + '</b></div>'
-                 + '<div class="calc-fila"><span>Total de la noche (resultado × ' + div + ')</span><b>' + fNum(totalNoche) + '</b></div>'
+                 + '<div class="calc-fila"><span>Total de la noche (resultado × ' + fmtMiles(div) + ')</span><b>' + fNum(totalNoche) + '</b></div>'
                  + (sumaConocida ? '<div class="calc-fila"><span>Montos que tienes</span><b>− ' + fNum(sumaConocida) + '</b></div>' : '');
         const pieMargen = margen ? '<div class="calc-margen">Aproximado: como el Total Valor por Punto viene redondeado, el resultado puede variar en ± ' + fNum(margen) + '.</div>' : '';
 
@@ -1124,7 +1123,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const ayer = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - 1);   // la noche que se informa suele ser la de ayer
         fe.value = ayer.getFullYear() + '-' + String(ayer.getMonth() + 1).padStart(2, '0') + '-' + String(ayer.getDate()).padStart(2, '0');
         fe.addEventListener('change', () => { _calcPrellenar(); calcActualizar(); });
-        ['calcVP', 'calcVPAntManual', 'calcDivisor'].forEach(id => document.getElementById(id).addEventListener('input', calcActualizar));
+        ['calcVP', 'calcVPAntManual', 'calcDivisor'].forEach(id => { const el = document.getElementById(id); el.addEventListener('input', () => { formatearMonto(el); calcActualizar(); }); });
         document.getElementById('calcVPAntManualChk').addEventListener('change', (e) => {
             document.getElementById('calcVPAntManual').style.display = e.target.checked ? 'block' : 'none';
             calcActualizar();
@@ -1147,9 +1146,9 @@ document.addEventListener('DOMContentLoaded', () => {
         const caja = document.getElementById('calcDivPuntos');
         if (caja && typeof window.puntosSociosActuales === 'function') window.puntosSociosActuales().then(p => {
             if (!p || !(p.total > 0)) return;
-            caja.querySelector('[data-campo="planta"] b').textContent = p.planta;
-            caja.querySelector('[data-campo="total"] b').textContent = p.total;
-            caja.dataset.planta = p.planta; caja.dataset.total = p.total; caja.hidden = false;
+            caja.querySelector('[data-campo="planta"] b').textContent = fmtMiles(p.planta);
+            caja.querySelector('[data-campo="total"] b').textContent = fmtMiles(p.total);
+            caja.dataset.planta = fmtMiles(p.planta); caja.dataset.total = fmtMiles(p.total); caja.hidden = false;
         });
     };
 
@@ -1160,8 +1159,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const fecha = document.getElementById('fecha').value;
         // Divisor: opcional, pero con aviso. Si la noche ya tiene uno, no se
         // pregunta nada.
-        const divTxt = String(document.getElementById('divisorNuevo').value || '').replace(',', '.');
-        const divisor = parseFloat(divTxt) > 0 ? parseFloat(divTxt) : 0;
+        const divisor = numDePuntos(document.getElementById('divisorNuevo').value);
         const yaTieneDiv = Number(divisores[fecha]) > 0;
         if (!divisor && !yaTieneDiv && !(await customConfirm(
             '⚠️ Falta el divisor',
@@ -1172,7 +1170,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const desglose = (typeof desg_paraGuardar === 'function') ? desg_paraGuardar() : null;
         const res = await post({
             action: 'add', tipo, fecha,
-            monto: parseInt(document.getElementById('monto').value.replace(/\./g, '')),
+            monto: numDePuntos(document.getElementById('monto').value),
             desglose
         });
         // Antes no se miraba la respuesta: si la base lo rechazaba (por ejemplo,
@@ -1205,7 +1203,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const d = datos.find(x => x.originalIndex === idx);
         document.getElementById('edTipo').value  = d.tipo;
         document.getElementById('edFecha').value = d.fecha;
-        document.getElementById('edMonto').value = d.monto.toLocaleString('es-ES');
+        document.getElementById('edMonto').value = fmtMiles(d.monto);
         document.getElementById('editModal').style.display = 'flex';
     };
 
@@ -1215,7 +1213,7 @@ document.addEventListener('DOMContentLoaded', () => {
             action: 'update', index: editIndex,
             tipo:  document.getElementById('edTipo').value,
             fecha: document.getElementById('edFecha').value,
-            monto: parseInt(document.getElementById('edMonto').value.replace(/\./g, ''))
+            monto: numDePuntos(document.getElementById('edMonto').value)
         });
         if (!res || res.status !== 'success') {
             showLoad(false);

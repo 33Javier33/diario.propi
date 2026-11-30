@@ -3,6 +3,11 @@
 
 ## Historial de Cambios
 
+#### 2026-11-30 — Puntos de miles en todos los números (SW v78)
+- **Bug:** los números se formateaban con `es-ES`, que no le pone punto a los de 4 cifras: se veía «5000» o «$6945». Ahora todo usa `es-CL` (`fmtMiles`): montos, totales, valor por punto y divisores muestran «5.000», «$6.945», «1.036».
+- Los campos de **divisor** (Nuevo Registro, Historial y Calcular) se formatean al escribir, igual que los montos.
+- El punto es **siempre separador de miles, nunca decimal**: todo se lee con `numDePuntos()`, que toma solo los dígitos. Un divisor «1.036» es mil treinta y seis. Calcular ya no acepta decimales y el margen de redondeo siempre se muestra.
+
 #### 2026-11-30 — Nueva sección «Calcular dato faltante» (SW v77)
 - Panel `#calcularPanel` (menú «Calcular dato faltante», barra de abajo «Calcular»). Con el **Total Valor por Punto** informado se despeja lo que falta de una noche:
   - resultado de la noche = VP informado − VP acumulado del historial hasta la noche anterior;

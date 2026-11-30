@@ -316,7 +316,7 @@
                         <!-- Divisor del día: opcional, pero sin él no se calcula el valor
                              del punto de esa noche. Se avisa, no se obliga. -->
                         <label style="display:block; margin:6px 0 8px; font-weight:700; font-size:0.85rem; color:var(--text-muted);">DIVISOR DEL DÍA <span style="font-weight:600; text-transform:none;">(opcional)</span></label>
-                        <input type="number" id="divisorNuevo" min="1" step="0.01" placeholder="Ej: 52" inputmode="decimal">
+                        <input type="tel" id="divisorNuevo" placeholder="Ej: 836" inputmode="numeric">
                         <!-- Referencia: los puntos actuales de los socios (los mismos del panel de
                              socios-comicion). Van como texto de ayuda en el campo y como botones
                              que lo rellenan con un toque; nunca se guardan solos. -->
@@ -388,13 +388,13 @@
                     <input type="date" id="calcFecha">
 
                     <label class="calc-lbl">2. Total Valor por Punto que te informaron</label>
-                    <input type="text" id="calcVP" inputmode="decimal" placeholder="Ej: 6.945">
+                    <input type="tel" id="calcVP" inputmode="numeric" placeholder="Ej: 6.945">
                     <div id="calcVPAnt" class="calc-nota"></div>
                     <label class="calc-manual"><input type="checkbox" id="calcVPAntManualChk"> Usar otro valor para la noche anterior (el del informe de ayer)</label>
-                    <input type="text" id="calcVPAntManual" inputmode="decimal" placeholder="Total Valor por Punto hasta la noche anterior" style="display:none;">
+                    <input type="tel" id="calcVPAntManual" inputmode="numeric" placeholder="Total Valor por Punto hasta la noche anterior" style="display:none;">
 
                     <label class="calc-lbl">3. Divisor de esa noche (Cant. Pers. Ptos.)</label>
-                    <input type="number" id="calcDivisor" min="1" step="0.01" inputmode="decimal" placeholder="Ej: 836">
+                    <input type="tel" id="calcDivisor" inputmode="numeric" placeholder="Ej: 836">
                     <div id="calcDivPuntos" class="divisor-puntos" hidden>
                         <span class="divisor-puntos-tit">Puntos de hoy · toca para usar:</span>
                         <button type="button" class="divisor-pt" data-campo="planta">Pts Planta <b>—</b></button>
@@ -614,7 +614,7 @@
     <script src="qr-entrada.js?v=2"></script>
     <script src="desglose.js?v=2"></script>
     <script src="biometria.js?v=1"></script>
-    <script src="app.js?v=43"></script>
+    <script src="app.js?v=44"></script>
     <script src="version.js?v=5"></script>
 <!-- Versión visible de la app (= versión del Service Worker) -->
 <!-- El número lo pone version.js leyendo la caché del Service Worker. -->
