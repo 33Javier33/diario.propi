@@ -3,6 +3,14 @@
 
 ## Historial de Cambios
 
+#### 2026-12-06 — «Monto estimado» (no exacto) al ingresar una recaudación (SW v79)
+- Debajo del monto, casilla **«≈ Monto estimado (no exacto)»**: el monto puede faltar o sobrar un poco y se ajusta cuando la comisión entregue el punto actualizado. También está en el editor (✏️), para desmarcarla al poner el monto exacto.
+- **Historial:**
+  - la recaudación lleva la etiqueta **≈ estimado** y su monto el signo «≈»;
+  - el total de la noche también lleva «≈»;
+  - arriba aparece un aviso con las noches que tienen montos estimados.
+- Columna nueva `recaudaciones.estimado` en el proyecto REC (SQL en socios-comicion: `migracion-recaudaciones-estimado.sql`). Sin la columna, el monto se guarda igual (sin la marca) y la app lo avisa. El respaldo y la restauración conservan la marca.
+
 #### 2026-11-30 — Puntos de miles en todos los números (SW v78)
 - **Bug:** los números se formateaban con `es-ES`, que no le pone punto a los de 4 cifras: se veía «5000» o «$6945». Ahora todo usa `es-CL` (`fmtMiles`): montos, totales, valor por punto y divisores muestran «5.000», «$6.945», «1.036».
 - Los campos de **divisor** (Nuevo Registro, Historial y Calcular) se formatean al escribir, igual que los montos.

@@ -13,7 +13,7 @@
     <meta name="theme-color" content="#6366f1">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="styles.css?v=60">
+    <link rel="stylesheet" href="styles.css?v=61">
     <script>
         // El tema se aplica ANTES de pintar nada. Si esperara a app.js, al abrir
         // con tema oscuro la pantalla daría un fogonazo blanco primero.
@@ -313,6 +313,13 @@
                         </div>
                         <small id="desgNotaMonto" style="display:none; color:var(--text-muted); font-size:0.78rem; margin:-4px 0 10px; display:none;">Sale de la suma del conteo de arriba.</small>
 
+                        <!-- Monto ESTIMADO: no es el exacto (puede faltar o sobrar un poco).
+                             La comisión lo ajusta cuando entregue el punto actualizado. -->
+                        <label class="estimado-op">
+                            <input type="checkbox" id="montoEstimado">
+                            <span><b>≈ Monto estimado (no exacto)</b><br><small>Puede faltar o sobrar un poco. Se ajustará cuando la comisión entregue el punto actualizado.</small></span>
+                        </label>
+
                         <!-- Divisor del día: opcional, pero sin él no se calcula el valor
                              del punto de esa noche. Se avisa, no se obliga. -->
                         <label style="display:block; margin:6px 0 8px; font-weight:700; font-size:0.85rem; color:var(--text-muted);">DIVISOR DEL DÍA <span style="font-weight:600; text-transform:none;">(opcional)</span></label>
@@ -368,6 +375,7 @@
                             <button type="button" class="help-tip-btn" onclick="showHelpTip('cerrarPeriodo')">?</button>
                         </div>
                     </div>
+                    <div id="avisoEstimados"></div>
                     <div id="tablaContainer"></div>
                 </div>
             </section>
@@ -544,6 +552,10 @@
             </select>
             <input type="date" id="edFecha">
             <input type="tel" id="edMonto" oninput="formatearMonto(this)" placeholder="Monto">
+            <label class="estimado-op">
+                <input type="checkbox" id="edEstimado">
+                <span><b>≈ Monto estimado (no exacto)</b><br><small>Desmárcalo cuando el monto ya sea el exacto (con el punto actualizado de la comisión).</small></span>
+            </label>
             <div style="display:flex; gap:12px;">
                 <button id="btnSaveEd" class="btn btn-primary" style="flex:1"><i class="fas fa-floppy-disk"></i> Actualizar</button>
                 <button onclick="document.getElementById('editModal').style.display='none'" class="btn btn-outline" style="flex:1">Cancelar</button>
@@ -610,11 +622,11 @@
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="supabase-api.js?v=29"></script>
+    <script src="supabase-api.js?v=30"></script>
     <script src="qr-entrada.js?v=2"></script>
     <script src="desglose.js?v=2"></script>
     <script src="biometria.js?v=1"></script>
-    <script src="app.js?v=44"></script>
+    <script src="app.js?v=45"></script>
     <script src="version.js?v=5"></script>
 <!-- Versión visible de la app (= versión del Service Worker) -->
 <!-- El número lo pone version.js leyendo la caché del Service Worker. -->

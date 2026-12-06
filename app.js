@@ -692,6 +692,17 @@ document.addEventListener('DOMContentLoaded', () => {
         // El aviso se calcula con TODAS las fechas con datos, no con las filtradas.
         _pintarDiasFaltantes(Object.keys(grouped).map(f => String(f).substring(0, 10)));
 
+        // Noches con algún monto ESTIMADO: se listan arriba para que se ajusten
+        // cuando la comisión entregue el punto actualizado.
+        const _avEst = document.getElementById('avisoEstimados');
+        if (_avEst) {
+            const noches = [...new Set(datos.filter(d => d.estimado).map(d => String(d.fecha).substring(0, 10)))].sort();
+            _avEst.innerHTML = noches.length
+                ? `<div class="aviso-estimados">≈ <b>${noches.length === 1 ? 'Hay 1 noche' : 'Hay ' + noches.length + ' noches'} con monto estimado</b> (no exacto): ${noches.map(f => fFec(f)).join(' · ')}.<br>`
+                  + `<small>Cuando la comisión entregue el punto actualizado, edita el monto (✏️) y desmarca «estimado». Mientras tanto el valor del punto de esas noches es aproximado.</small></div>`
+                : '';
+        }
+
         let totDiv = 0;
         const container = document.getElementById('tablaContainer');
         container.innerHTML = '';
@@ -708,8 +719,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
             const rows = grouped[fecha].map(d => `
                 <tr>
-                    <td style="font-weight:700; color:var(--primary)">${escHtml(d.tipo)}${d.registrado_por_nombre ? `<br><small style="font-size:0.68em;color:#7f8c8d;font-weight:500">👤 ${escHtml(d.registrado_por_nombre)}</small>` : ''}</td>
-                    <td><strong>${fNum(d.monto)}</strong></td>
+                    <td style="font-weight:700; color:var(--primary)">${escHtml(d.tipo)}${d.estimado ? '<span class="badge-estimado" title="Monto no exacto: se ajusta cuando la comisión actualice el punto">≈ estimado</span>' : ''}${d.registrado_por_nombre ? `<br><small style="font-size:0.68em;color:#7f8c8d;font-weight:500">👤 ${escHtml(d.registrado_por_nombre)}</small>` : ''}</td>
+                    <td><strong>${d.estimado ? '≈ ' : ''}${fNum(d.monto)}</strong></td>
                     <td style="text-align:right">
                         <button onclick="abrirEd('${d.originalIndex}')" class="btn btn-outline btn-sm"><i class="fas fa-pencil"></i></button>
                         <button onclick="borrar('${d.originalIndex}')" class="btn btn-danger btn-sm"><i class="fas fa-trash"></i></button>
@@ -727,7 +738,7 @@ document.addEventListener('DOMContentLoaded', () => {
                         <div class="footer-row">
                             <div>
                                 <span style="font-size:0.75rem; color:var(--text-muted); font-weight:800;">TOTAL NOCHE</span>
-                                <br><strong>${fNum(diaTot)}</strong>
+                                <br><strong>${grouped[fecha].some(d => d.estimado) ? '≈ ' : ''}${fNum(diaTot)}</strong>
                             </div>
                             <div class="divisor-box">
                                 <span style="font-size:0.8rem; font-weight:700; display:flex; align-items:center; gap:5px;">
@@ -1171,7 +1182,8 @@ document.addEventListener('DOMContentLoaded', () => {
         const res = await post({
             action: 'add', tipo, fecha,
             monto: numDePuntos(document.getElementById('monto').value),
-            desglose
+            desglose,
+            estimado: !!(document.getElementById('montoEstimado') || {}).checked
         });
         // Antes no se miraba la respuesta: si la base lo rechazaba (por ejemplo,
         // al mezclar áreas con un Total General), igual se limpiaba el formulario
@@ -1193,7 +1205,8 @@ document.addEventListener('DOMContentLoaded', () => {
         _pintarDivisorNuevo();
         // reset() desmarca la casilla pero no cierra el panel ni limpia la grilla
         if (typeof desg_alternar === 'function') desg_alternar();
-        showToast(desglose ? 'Registrado con el conteo — llega listo a la verificación' : 'Dato registrado');
+        if (res.aviso === 'SIN_COLUMNA_ESTIMADO') showToast('Guardado, pero SIN la marca de estimado: falta activar esa opción en la base (ver README)', 'error');
+        else showToast(desglose ? 'Registrado con el conteo — llega listo a la verificación' : 'Dato registrado');
         await cargar();
     };
 
@@ -1204,6 +1217,7 @@ document.addEventListener('DOMContentLoaded', () => {
         document.getElementById('edTipo').value  = d.tipo;
         document.getElementById('edFecha').value = d.fecha;
         document.getElementById('edMonto').value = fmtMiles(d.monto);
+        const _est = document.getElementById('edEstimado'); if (_est) _est.checked = !!d.estimado;
         document.getElementById('editModal').style.display = 'flex';
     };
 
@@ -1213,7 +1227,8 @@ document.addEventListener('DOMContentLoaded', () => {
             action: 'update', index: editIndex,
             tipo:  document.getElementById('edTipo').value,
             fecha: document.getElementById('edFecha').value,
-            monto: numDePuntos(document.getElementById('edMonto').value)
+            monto: numDePuntos(document.getElementById('edMonto').value),
+            estimado: !!(document.getElementById('edEstimado') || {}).checked
         });
         if (!res || res.status !== 'success') {
             showLoad(false);
@@ -1221,7 +1236,8 @@ document.addEventListener('DOMContentLoaded', () => {
             return;
         }
         document.getElementById('editModal').style.display = 'none';
-        showToast('Actualizado con éxito');
+        if (res.aviso === 'SIN_COLUMNA_ESTIMADO') showToast('Actualizado, pero SIN la marca de estimado: falta activar esa opción en la base', 'error');
+        else showToast('Actualizado con éxito');
         await cargar();
     };
 

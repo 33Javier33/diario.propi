@@ -529,7 +529,8 @@ async function apiGetRecaudaciones() {
             tipo:   r.tipo,
             monto:  Number(r.monto),
             divisor: divisoresPorFecha[r.fecha] ? Number(divisoresPorFecha[r.fecha]) : null,
-            registrado_por_nombre: r.registrado_por_nombre || null
+            registrado_por_nombre: r.registrado_por_nombre || null,
+            estimado: r.estimado === true      // monto no exacto: se ajusta cuando la comisión actualice el punto
         }));
         return recOk(records);
     } catch(e) { return recErr(e.message); }
@@ -637,7 +638,15 @@ async function _recConflictoGeneral(fecha, tipo, excluirId) {
     } catch (e) { return null; }
 }
 
-async function apiAddRecaudacion(fecha, tipo, monto, desglose) {
+// ── Monto ESTIMADO (no exacto) ─────────────────────────────────────────
+// Una recaudación puede cargarse como «estimada»: se sabe aproximadamente,
+// y la comisión la corrige cuando entrega el punto actualizado. Vive en la
+// columna `recaudaciones.estimado` (boolean). Si la columna todavía no
+// existe en la base, el registro se guarda igual sin la marca y se avisa
+// (SIN_COLUMNA_ESTIMADO), para no perder nunca el dato.
+const _faltaColEstimado = (e) => !!(e && /estimado/i.test(String(e.message || '')));
+
+async function apiAddRecaudacion(fecha, tipo, monto, desglose, estimado) {
     try {
         const _conf = await _recConflictoGeneral(fecha, tipo || 'Sin Tipo');
         if (_conf) return recErr(_conf);
@@ -656,6 +665,8 @@ async function apiAddRecaudacion(fecha, tipo, monto, desglose) {
             registrado_por_id: _socioId || null,
             registrado_por_nombre: _porNombre
         };
+        let _avisoEst = null;
+        if (estimado) fila.estimado = true;
         if (_bil || _fic) {
             fila.billetes_declarados = _bil;
             fila.fichas_declaradas   = _fic;
@@ -663,6 +674,10 @@ async function apiAddRecaudacion(fecha, tipo, monto, desglose) {
             fila.declarado_at        = new Date().toISOString();
         }
         let { error } = await dbRec.from('recaudaciones').insert(fila);
+        if (error && fila.estimado && _faltaColEstimado(error)) {
+            delete fila.estimado; _avisoEst = 'SIN_COLUMNA_ESTIMADO';
+            ({ error } = await dbRec.from('recaudaciones').insert(fila));
+        }
         // Si las columnas del desglose no existieran todavía, no se pierde el
         // registro: se reintenta sin ellas y el monto igual queda guardado.
         if (error && error.message && /declarad/.test(error.message)) {
@@ -681,24 +696,31 @@ async function apiAddRecaudacion(fecha, tipo, monto, desglose) {
         _audit('Registrar Recaudación',
             'Fecha: ' + (fecha || '') + ' | Tipo: ' + (tipo || 'Sin Tipo') + ' | Monto: ' + _fmtM(monto)
                 + (_porNombre ? ' | Por: ' + _porNombre : ''),
-            { tipo: tipo || 'Sin Tipo', fecha: fecha || '', monto: Number(monto) || 0,
+            { tipo: tipo || 'Sin Tipo', fecha: fecha || '', monto: Number(monto) || 0, estimado: !!estimado,
               registrado_por_nombre: _nombre, registrado_por_area: _area, registrado_por_id: _socioId });
-        return recOk('Dato agregado.');
+        return Object.assign(recOk('Dato agregado.'), _avisoEst ? { aviso: _avisoEst } : {});
     } catch(e) { return recErr(e.message); }
 }
 
-async function apiUpdateRecaudacion(id, fecha, tipo, monto) {
+async function apiUpdateRecaudacion(id, fecha, tipo, monto, estimado) {
     try {
         // Cambiar tipo o fecha también puede mezclar área y total general.
         const _conf = await _recConflictoGeneral(fecha, tipo || 'Sin Tipo', id);
         if (_conf) return recErr(_conf);
-        const { error } = await dbRec.from('recaudaciones').update({ fecha, tipo, monto: Number(monto) }).eq('id', id);
+        const cambios = { fecha, tipo, monto: Number(monto) };
+        if (typeof estimado === 'boolean') cambios.estimado = estimado;
+        let { error } = await dbRec.from('recaudaciones').update(cambios).eq('id', id);
+        let _avisoEst = null;
+        if (error && 'estimado' in cambios && _faltaColEstimado(error)) {
+            delete cambios.estimado; if (estimado) _avisoEst = 'SIN_COLUMNA_ESTIMADO';
+            ({ error } = await dbRec.from('recaudaciones').update(cambios).eq('id', id));
+        }
         if (error) throw error;
         _notificarCambio('recaudaciones');
         _audit('Actualizar Recaudación',
             'Fecha: ' + (fecha || '') + ' | Tipo: ' + (tipo || '') + ' | Monto: ' + _fmtM(monto) + ' | ID: ' + String(id).slice(0, 8),
-            { id, tipo, fecha: fecha || '', monto: Number(monto) || 0 });
-        return recOk('Dato actualizado.');
+            { id, tipo, fecha: fecha || '', monto: Number(monto) || 0, estimado: estimado === true });
+        return Object.assign(recOk('Dato actualizado.'), _avisoEst ? { aviso: _avisoEst } : {});
     } catch(e) { return recErr(e.message); }
 }
 
@@ -861,7 +883,7 @@ async function apiRestoreBackup(id) {
             dbRec.from('notas_recaudacion').delete().neq('id', '__never__')
         ]);
         const ops = [];
-        if ((d.recaudaciones || []).length) ops.push(dbRec.from('recaudaciones').insert(d.recaudaciones.map(r => ({ id: r.id || crypto.randomUUID(), fecha: r.fecha, tipo: r.tipo, monto: Number(r.monto), registrado_por_nombre: r.registrado_por_nombre || null, registrado_por_id: r.registrado_por_id || null }))));
+        if ((d.recaudaciones || []).length) ops.push(dbRec.from('recaudaciones').insert(d.recaudaciones.map(r => Object.assign({ id: r.id || crypto.randomUUID(), fecha: r.fecha, tipo: r.tipo, monto: Number(r.monto), registrado_por_nombre: r.registrado_por_nombre || null, registrado_por_id: r.registrado_por_id || null }, r.estimado === true ? { estimado: true } : {}))));
         if ((d.divisores || []).length) ops.push(dbRec.from('divisores').insert(d.divisores.map(v => ({ id: v.id || crypto.randomUUID(), fecha: v.fecha, valor: Number(v.valor) }))));
         if ((d.notas || []).length) ops.push(dbRec.from('notas_recaudacion').insert(d.notas.map(n => ({ id: n.id || crypto.randomUUID(), created_at: n.created_at, autor: n.autor, mensaje: n.mensaje, foto_url: n.foto_url || null, pinned: n.pinned || false }))));
         if (d.saldo && d.saldo.fecha) ops.push(dbRec.from('saldo_fondo').upsert({ id: 'main', fecha: d.saldo.fecha, monto: Number(d.saldo.monto) }, { onConflict: 'id' }));
@@ -929,8 +951,8 @@ async function callApiRec(action, payload) {
         case 'getSaldo':      return apiGetSaldo();
         case 'getNotes':      return apiGetNotas();
         case 'getDivisores':  return apiGetDivisores();
-        case 'add':           return apiAddRecaudacion(payload.fecha, payload.tipo, payload.monto, payload.desglose);
-        case 'update':        return apiUpdateRecaudacion(payload.index || payload.id, payload.fecha, payload.tipo, payload.monto);
+        case 'add':           return apiAddRecaudacion(payload.fecha, payload.tipo, payload.monto, payload.desglose, payload.estimado === true);
+        case 'update':        return apiUpdateRecaudacion(payload.index || payload.id, payload.fecha, payload.tipo, payload.monto, payload.estimado);
         case 'delete':        return apiDeleteRecaudacion(payload.index || payload.id);
         case 'updateSaldo':   return apiUpdateSaldo(payload.fecha, payload.monto);
         case 'addNote':       return apiAddNota(payload.autor, payload.mensaje);

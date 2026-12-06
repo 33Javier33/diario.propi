@@ -839,3 +839,13 @@ body.dark-mode .divisor-aviso { background: #3b2410; border-color: #9a3412; colo
 .calc-grande { font-size: 1.45rem; font-weight: 900; color: var(--primary); }
 .calc-margen { font-size: 0.76rem; color: var(--text-muted); margin-top: 6px; }
 .calc-caja .btn { margin-top: 10px; width: 100%; justify-content: center; }
+
+/* Monto estimado (no exacto) */
+.estimado-op { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 14px; padding: 10px 12px; border: 1.5px dashed #f59e0b;
+    border-radius: 12px; cursor: pointer; font-size: 0.85rem; line-height: 1.35; color: var(--text-main); }
+.estimado-op input { width: 20px; height: 20px; margin: 2px 0 0; flex-shrink: 0; accent-color: #f59e0b; }
+.estimado-op small { color: var(--text-muted); font-size: 0.76rem; }
+.badge-estimado { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; font-size: 0.68rem; font-weight: 800;
+    background: #fbbf24; color: #451a03; vertical-align: 1px; white-space: nowrap; }
+.aviso-estimados { max-width: 900px; margin: 0 auto 14px; padding: 10px 14px; border-radius: 12px; border: 1px solid #f59e0b;
+    background: rgba(245,158,11,0.12); color: var(--text-main); font-size: 0.85rem; line-height: 1.45; }
