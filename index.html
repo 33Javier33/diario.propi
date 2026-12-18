@@ -13,7 +13,7 @@
     <meta name="theme-color" content="#6366f1">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" crossorigin="anonymous" referrerpolicy="no-referrer">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="styles.css?v=61">
+    <link rel="stylesheet" href="styles.css?v=62">
     <script>
         // El tema se aplica ANTES de pintar nada. Si esperara a app.js, al abrir
         // con tema oscuro la pantalla daría un fogonazo blanco primero.
@@ -331,6 +331,9 @@
                             <span class="divisor-puntos-tit">Puntos de hoy · toca para usar:</span>
                             <button type="button" class="divisor-pt" data-campo="planta">Pts Planta <b>—</b></button>
                             <button type="button" class="divisor-pt" data-campo="total">Total Puntos <b>—</b></button>
+                            <!-- Planta + los part-time que trabajaron ESA noche (días del batch PT) -->
+                            <button type="button" class="divisor-pt divisor-pt-noche" data-campo="conpt" hidden>Planta + PT de esta noche <b>—</b></button>
+                            <span id="divisorPtQuienes" class="divisor-puntos-tit" hidden></span>
                         </div>
                         <div id="divisorAviso" class="divisor-aviso">⚠️ <b>Es importante agregar el divisor.</b> Sin él no se calcula el valor del punto de esa noche. Si todavía no lo sabes, puedes dejarlo en blanco y agregarlo después en el Historial.</div>
                         <button type="submit" class="btn btn-primary" style="width:100%; justify-content:center; margin-top:1rem;">
@@ -622,11 +625,11 @@
     </div>
 
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="supabase-api.js?v=30"></script>
+    <script src="supabase-api.js?v=31"></script>
     <script src="qr-entrada.js?v=2"></script>
     <script src="desglose.js?v=2"></script>
     <script src="biometria.js?v=1"></script>
-    <script src="app.js?v=45"></script>
+    <script src="app.js?v=46"></script>
     <script src="version.js?v=5"></script>
 <!-- Versión visible de la app (= versión del Service Worker) -->
 <!-- El número lo pone version.js leyendo la caché del Service Worker. -->

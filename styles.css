@@ -849,3 +849,7 @@ body.dark-mode .divisor-aviso { background: #3b2410; border-color: #9a3412; colo
     background: #fbbf24; color: #451a03; vertical-align: 1px; white-space: nowrap; }
 .aviso-estimados { max-width: 900px; margin: 0 auto 14px; padding: 10px 14px; border-radius: 12px; border: 1px solid #f59e0b;
     background: rgba(245,158,11,0.12); color: var(--text-main); font-size: 0.85rem; line-height: 1.45; }
+
+.divisor-pt-noche { border-color: #c4b5fd; background: #f5f3ff; color: #5b21b6; }
+body.dark-mode .divisor-pt-noche { background: #2e1065; border-color: #7c3aed; color: #ddd6fe; }
+.divisor-puntos [hidden] { display: none !important; }

@@ -1027,3 +1027,25 @@ window.puntosSociosActuales = async function () {
         return _puntosSociosCache;
     } catch (e) { return _puntosSociosCache; }
 };
+
+// Part-time que trabajaron una noche: los que tienen esa fecha marcada en
+// `dias_pt` (el «Batch PT» de socios-comicion o su propio calendario). Su
+// suma va al divisor de esa noche: divisor = planta + PT del día.
+let _diasPtCache = null;   // { filas, socios, t }
+window.ptDeLaNoche = async function (fecha) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(fecha || ''))) return { pts: 0, socios: [] };
+    try {
+        if (!_diasPtCache || Date.now() - _diasPtCache.t > 60000) {
+            const [dp, ss] = await Promise.all([
+                dbSoc.from('dias_pt').select('socio_id, dias'),
+                dbSoc.from('socios').select('id, nombre, contrato, puntos, activo, puntos_activos, fecha_ingreso, fecha_inicio_puntos').eq('contrato', 'Part-Time')
+            ]);
+            if (dp.error || ss.error) return { pts: 0, socios: [] };
+            _diasPtCache = { filas: dp.data || [], socios: ss.data || [], t: Date.now() };
+        }
+        const hoy = new Date();
+        const conDia = new Set(_diasPtCache.filas.filter(r => (r.dias || []).some(d => String(d).substring(0, 10) === fecha)).map(r => String(r.socio_id)));
+        const socios = _diasPtCache.socios.filter(s => conDia.has(String(s.id)) && s.activo !== false && s.puntos_activos !== false && _puntosEmpezaron(s, hoy));
+        return { pts: socios.reduce((a, s) => a + (Number(s.puntos) > 0 ? Number(s.puntos) : 0), 0), socios: socios.map(s => ({ nombre: s.nombre, puntos: Number(s.puntos) || 0 })) };
+    } catch (e) { return { pts: 0, socios: [] }; }
+};

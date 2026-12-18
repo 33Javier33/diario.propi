@@ -946,6 +946,21 @@ document.addEventListener('DOMContentLoaded', () => {
         caja.querySelector('[data-campo="total"] b').textContent = fmtMiles(p.total);
         caja.dataset.planta = fmtMiles(p.planta); caja.dataset.total = fmtMiles(p.total);
         caja.hidden = false;
+        // Tercer botón: planta + los part-time que trabajaron ESA noche.
+        const bPt = caja.querySelector('[data-campo="conpt"]'), quien = document.getElementById('divisorPtQuienes');
+        const fecha = (document.getElementById('fecha') || {}).value;
+        const pt = (typeof window.ptDeLaNoche === 'function') ? await window.ptDeLaNoche(fecha) : { pts: 0, socios: [] };
+        if (bPt) {
+            if (pt.pts > 0) {
+                bPt.querySelector('b').textContent = fmtMiles(p.planta + pt.pts);
+                caja.dataset.conpt = fmtMiles(p.planta + pt.pts);
+                bPt.hidden = false;
+                if (quien) { quien.textContent = 'Part-time esa noche: ' + pt.socios.map(s => s.nombre + ' (' + s.puntos + ')').join(', ') + ' → ' + fmtMiles(p.planta) + ' + ' + pt.pts; quien.hidden = false; }
+            } else {
+                bPt.hidden = true; delete caja.dataset.conpt;
+                if (quien) quien.hidden = true;
+            }
+        }
     }
     window._pintarPuntosDivisor = _pintarPuntosDivisor;
     (function () {
@@ -966,7 +981,7 @@ document.addEventListener('DOMContentLoaded', () => {
         const inp = document.getElementById('divisorNuevo');
         if (inp) inp.addEventListener('input', () => { formatearMonto(inp); _pintarDivisorNuevo(); });
         const f = document.getElementById('fecha');
-        if (f) f.addEventListener('change', () => _pintarDivisorNuevo(true));
+        if (f) f.addEventListener('change', () => { _pintarDivisorNuevo(true); _pintarPuntosDivisor(); });
         // Nota del Total General: se muestra al elegirlo.
         document.querySelectorAll('input[name="tipo"]').forEach(r => r.addEventListener('change', () => {
             const nota = document.getElementById('tipoGeneralNota');

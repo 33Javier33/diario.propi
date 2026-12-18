@@ -3,6 +3,11 @@
 
 ## Historial de Cambios
 
+#### 2026-12-18 — Divisor: botón «Planta + PT de esta noche» (SW v80)
+- Junto a «Pts Planta» y «Total Puntos» aparece un tercer botón cuando esa noche trabajaron socios **part-time**: **«Planta + PT de esta noche»**. Debajo dice quiénes son: «Part-time esa noche: Diego (4), Camila (8) → 800 + 12». Se recalcula al cambiar la fecha.
+- Sale de `dias_pt` (los días del «Batch PT» de socios-comicion o del calendario del part-time) con `ptDeLaNoche()` en `supabase-api.js`. Si esa noche no hubo part-time, el botón no aparece.
+- Verificado con los datos reales: 17/12 → 812 (el mismo divisor puesto a mano ese día). El 16/12 no tuvo part-time y el botón no aparece.
+
 #### 2026-12-06 — «Monto estimado» (no exacto) al ingresar una recaudación (SW v79)
 - Debajo del monto, casilla **«≈ Monto estimado (no exacto)»**: el monto puede faltar o sobrar un poco y se ajusta cuando la comisión entregue el punto actualizado. También está en el editor (✏️), para desmarcarla al poner el monto exacto.
 - **Historial:**
